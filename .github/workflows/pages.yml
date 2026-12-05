@@ -1,0 +1,49 @@
+# 幻境旅團 web Lv20：把分片還原成原始靜態檔後部署到 GitHub Pages（免費、無自訂憑證）
+name: Deploy Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Assemble dist (approved static files only)
+        run: |
+          set -euo pipefail
+          mkdir dist
+          for f in index.html index.js index.audio.worklet.js index.audio.position.worklet.js \
+                   index.png index.icon.png index.apple-touch-icon.png \
+                   VERSION.txt FONT-LICENSE-OFL.txt; do
+            cp "$f" dist/
+          done
+          for n in index.pck index.wasm; do
+            ls "$n".part[0-9][0-9][0-9] | sort | xargs cat > "dist/$n"
+          done
+          (cd dist && sha256sum -c ../SHA256SUMS)
+          ls -la dist
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
